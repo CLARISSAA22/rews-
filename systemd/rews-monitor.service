@@ -1,0 +1,26 @@
+[Unit]
+Description=REWS — Ransomware Early-Warning System Monitoring Daemon
+Documentation=man:fanotify(7)
+After=network.target local-fs.target
+Wants=local-fs.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/rews
+ExecStart=/usr/bin/python3 -m rews.services.daemon --config /opt/rews/config/config.yaml
+Restart=always
+RestartSec=3s
+KillSignal=SIGTERM
+TimeoutStopSec=10s
+
+# Least privilege hardening while preserving fanotify & process signals
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_KILL CAP_DAC_READ_SEARCH
+AmbientCapabilities=CAP_SYS_ADMIN CAP_KILL
+ProtectSystem=full
+ProtectControlGroups=true
+ProtectKernelModules=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target

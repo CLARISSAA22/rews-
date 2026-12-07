@@ -1,0 +1,118 @@
+# REWS - Ransomware Early-Warning System Configuration
+# Functional baseline defined in SRS v1.0
+
+# General Operational Mode: 'observe' (alert only) or 'enforce' (SIGSTOP on critical)
+mode: enforce
+
+# Directories to monitor recursively
+monitored_paths:
+  - /tmp/rews_watch
+  - /var/tmp/rews_test
+
+# Patterns/directories to exclude from inspection
+exclude:
+  - "*/.cache/*"
+  - "*/.local/share/Trash/*"
+  - "/tmp/systemd*"
+  - "/proc/*"
+  - "/sys/*"
+  - "/dev/*"
+  - "/var/lib/rews/backups/*"
+  - "*/rews/data/*"
+  - "*/rews/logs/*"
+  - "*/rews/backups/*"
+
+# Shannon Entropy Calculation & Detection Thresholds
+entropy:
+  threshold: 7.5       # Suspicious entropy threshold (0 to 8.0)
+  delta: 2.0           # Minimum entropy increase compared to prior measurement
+  sample_bytes: 4096   # Sample size: first 4KB (and last 4KB for large files)
+  max_file_size_mb: 50 # Avoid reading huge files unnecessarily (>50MB)
+
+# Sliding Time Window (seconds) for behavioural indicator aggregation
+window_seconds: 10
+
+# Risk Score Thresholds (0 - 100)
+thresholds:
+  warning: 40          # Alert administrator
+  critical: 70         # Alert + process suspension (in enforcement mode)
+
+# Indicator Weights (SRS Section 4.1)
+indicator_weights:
+  I1_high_entropy: 20   # Per file, capped at 40
+  I2_mass_mod: 25       # > 15 files modified within window
+  I3_ext_change: 20     # Extension changed on 5 or more files
+  I4_del_after_write: 15 # Original deleted after new file is written
+  I5_ransom_note: 15    # Identical/similar note file created in 3+ directories
+  I6_canary_touch: 40   # Canary file modified, renamed, or deleted
+  I7_magic_loss: 10     # Known format header replaced with unknown bytes
+  I8_unknown_proc: 5    # Executable not whitelisted in /tmp, /dev/shm, or /home
+
+# Indicator Detection Parameters
+indicator_params:
+  I1_cap: 40
+  I2_file_count_threshold: 15
+  I3_file_count_threshold: 5
+  I5_directory_count_threshold: 3
+  decay_points: 10
+  decay_interval_seconds: 30
+
+# Whitelist: Executable paths trusted to perform bulk or high-entropy file operations
+whitelist:
+  - /usr/bin/tar
+  - /usr/bin/rsync
+  - /usr/bin/gcc
+  - /usr/bin/g++
+  - /usr/bin/gzip
+  - /usr/bin/bzip2
+  - /usr/bin/xz
+  - /usr/bin/zip
+  - /usr/bin/unzip
+  - /usr/bin/git
+  - /usr/bin/dpkg
+  - /usr/bin/apt
+  - /usr/bin/apt-get
+  - /usr/bin/make
+
+# Automated Response Settings
+response:
+  suspend: true         # Send SIGSTOP to process and children on CRITICAL
+  backup: true          # Copy affected directory to timestamped backup location
+  backup_dir: /var/lib/rews/backups
+
+# External Alert Channels (optional)
+alerts:
+  terminal: true
+  syslog: true
+  telegram: false
+  telegram_bot_token: ""
+  telegram_chat_id: ""
+  email: false
+  smtp_host: ""
+  smtp_port: 587
+  smtp_user: ""
+  smtp_password: ""
+  smtp_to: ""
+
+# Canary Settings
+canary:
+  enabled: true
+  prefix: ".rews_canary_"
+  filenames:
+    - ".rews_canary_financial_report.xlsx"
+    - ".rews_canary_credentials_vault.kdbx"
+    - ".rews_canary_confidential_contract.docx"
+    - ".rews_canary_system_backup.tar.gz"
+
+# Database & Logging paths
+storage:
+  database_path: data/rews.db
+  log_path: logs/rews.log
+  log_level: INFO
+
+# Web Dashboard Settings
+web:
+  host: "127.0.0.1"
+  port: 8080
+  session_secret: "rews-production-sec-key-7f9a2b"
+  auth_required: false

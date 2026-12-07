@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}REWS — Security Overview{% endblock %}
+{% block page_title %}Security Overview{% endblock %}
+
+{% block content %}
+<!-- Metrics Grid -->
+<div class="metrics-grid">
+    <div class="card">
+        <div class="card-title">Open Incidents</div>
+        <div class="card-value" style="color: {% if metrics.open_incidents > 0 %}#f85149{% else %}#3fb950{% endif %};">
+            {{ metrics.open_incidents }}
+        </div>
+        <div class="card-subtext">Active security investigations</div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">Critical / Warning Processes</div>
+        <div class="card-value" style="color: {% if metrics.critical_processes > 0 %}#f85149{% elif metrics.warning_processes > 0 %}#d29922{% else %}#3fb950{% endif %};">
+            {{ metrics.critical_processes }} <span style="font-size: 16px; color: var(--text-muted);">/ {{ metrics.warning_processes }}</span>
+        </div>
+        <div class="card-subtext">Processes crossing risk thresholds</div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">Monitored File Events</div>
+        <div class="card-value">{{ metrics.total_events }}</div>
+        <div class="card-subtext">Total events captured from kernel</div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">Enforcement Actions</div>
+        <div class="card-value">{{ metrics.total_responses }}</div>
+        <div class="card-subtext">Process control & backup actions</div>
+    </div>
+</div>
+
+<!-- Layout: Alerts & Response Actions -->
+<div style="display: grid; grid-template-columns: 3fr 2fr; gap: 20px;">
+    <!-- Recent Security Alerts -->
+    <div class="table-container">
+        <div class="table-header">
+            <h3>Recent Security Alerts</h3>
+            <a href="/incidents" class="btn btn-sm">View All Incidents</a>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Alert ID</th>
+                    <th>Time</th>
+                    <th>Process</th>
+                    <th>Score</th>
+                    <th>Severity</th>
+                    <th>Forensics</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if recent_alerts %}
+                    {% for alt in recent_alerts %}
+                    <tr>
+                        <td class="font-mono">{{ alt.alert_id }}</td>
+                        <td class="font-mono">{{ alt.iso_time[11:19] }}</td>
+                        <td>
+                            {% if alt.pid %}
+                            <span class="font-mono">PID {{ alt.pid }}</span> ({{ alt.process_name or 'unknown' }})
+                            {% else %}
+                            <span style="color: var(--text-muted);">Unattributed</span>
+                            {% endif %}
+                        </td>
+                        <td class="font-mono" style="font-weight: 600;">{{ alt.risk_score }}/100</td>
+                        <td>
+                            <span class="badge badge-{{ alt.severity|lower }}">{{ alt.severity }}</span>
+                        </td>
+                        <td>
+                            {% if alt.pid %}
+                            <a href="/incidents?inspect=INC-{{ alt.pid }}" class="btn btn-sm btn-outline" style="font-size: 10px;">Inspect Source</a>
+                            {% else %}
+                            <span style="color: var(--text-muted); font-size: 11px;">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                            No security alerts recorded. The system is operating normally.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Recent Process Control Actions -->
+    <div class="table-container">
+        <div class="table-header">
+            <h3>Response Actions</h3>
+            <a href="/processes" class="btn btn-sm">Process Control</a>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Action</th>
+                    <th>PID</th>
+                    <th>Initiator</th>
+                    <th>Result</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if recent_actions %}
+                    {% for act in recent_actions %}
+                    <tr>
+                        <td>
+                            <span class="badge {% if act.action_type == 'SIGSTOP' or act.action_type == 'SIGKILL' %}badge-critical{% else %}badge-normal{% endif %}">
+                                {{ act.action_type }}
+                            </span>
+                        </td>
+                        <td class="font-mono">{{ act.pid }}</td>
+                        <td style="font-size: 11px;">{{ act.initiated_by }}</td>
+                        <td>
+                            {% if act.success %}
+                            <span style="color: var(--accent-green); font-weight: 600;">Success</span>
+                            {% else %}
+                            <span style="color: var(--accent-red); font-weight: 600;">Failed</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                            No process response actions executed.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

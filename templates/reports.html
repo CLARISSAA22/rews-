@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}REWS — Forensic Reports{% endblock %}
+{% block page_title %}Security Reports & Forensic Data Exports{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <div class="card-title">Report Time Filter</div>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-sm" onclick="loadReport(1)">Past 1 Hour</button>
+                <button class="btn btn-sm btn-primary" onclick="loadReport(24)">Past 24 Hours</button>
+                <button class="btn btn-sm" onclick="loadReport(168)">Past 7 Days</button>
+                <button class="btn btn-sm" onclick="loadReport(0)">All Time</button>
+            </div>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <a href="/api/reports/export/incidents_csv" class="btn btn-sm">Export Incidents (CSV)</a>
+            <a href="/api/reports/export/events_csv" class="btn btn-sm">Export Events (CSV)</a>
+            <a href="/api/reports/export/json" class="btn btn-sm" target="_blank">Export Report (JSON)</a>
+        </div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+    <!-- Indicator Trigger Breakdown -->
+    <div class="table-container">
+        <div class="table-header">
+            <h3>Triggered Behavioural Indicators</h3>
+        </div>
+        <table class="data-table" id="indicators-table">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Indicator Name</th>
+                    <th>Triggers</th>
+                    <th>Cumulative Weight</th>
+                </tr>
+            </thead>
+            <tbody id="indicators-tbody">
+                <tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 20px;">Loading metrics...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Backup Operations Summary -->
+    <div class="card">
+        <div class="card-title">Automated Backup Operations</div>
+        <div style="margin-top: 10px;">
+            <div style="font-size: 13px; margin-bottom: 8px;">
+                Total Backups Executed: <strong id="backup-count">0</strong>
+            </div>
+            <div style="font-size: 13px; margin-bottom: 8px;">
+                Files Preserved: <strong id="backup-files">0</strong>
+            </div>
+            <div style="font-size: 13px; margin-bottom: 8px;">
+                Total Protected Data: <strong id="backup-bytes">0 KB</strong>
+            </div>
+        </div>
+        <div class="card-subtext" style="margin-top: 16px;">
+            Snapshots are copy-only and isolated outside monitored paths.
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function loadReport(hours) {
+    try {
+        const resp = await fetch(`/api/reports/summary?hours=${hours}`);
+        const result = await resp.json();
+        const data = result.data;
+
+        // Render indicators
+        const tbody = document.getElementById('indicators-tbody');
+        tbody.innerHTML = '';
+        if (data.indicator_statistics && data.indicator_statistics.length > 0) {
+            data.indicator_statistics.forEach(ind => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="font-mono"><span class="badge" style="background:#21262d; border:1px solid #30363d;">${ind.indicator_code}</span></td>
+                    <td>${ind.indicator_name}</td>
+                    <td class="font-mono">${ind.trigger_count}</td>
+                    <td class="font-mono">${ind.total_weight} pts</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } else {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 20px;">No indicator triggers recorded in this timeframe.</td></tr>';
+        }
+
+        // Render backup summary
+        if (data.backup_summary) {
+            document.getElementById('backup-count').innerText = data.backup_summary.backup_count || 0;
+            document.getElementById('backup-files').innerText = data.backup_summary.total_files_saved || 0;
+            const bytes = data.backup_summary.total_bytes_saved || 0;
+            document.getElementById('backup-bytes').innerText = (bytes / 1024).toFixed(1) + ' KB';
+        }
+    } catch (err) {
+        console.error('Failed to load report:', err);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => loadReport(24));
+</script>
+{% endblock %}

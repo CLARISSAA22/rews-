@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+
+{% block title %}REWS — Security Incidents{% endblock %}
+{% block page_title %}Security Incidents & Threat Provenance{% endblock %}
+
+{% block content %}
+<div class="table-container">
+    <div class="table-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <h3>Incident Case Management</h3>
+            <span style="font-size: 11px; color: var(--text-muted);">
+                Full forensic provenance, execution origin, and process lineage recorded at interception time.
+            </span>
+        </div>
+        <div style="font-size: 12px; color: var(--text-muted);">
+            Total Incidents: <strong>{{ incidents|length }}</strong>
+        </div>
+    </div>
+
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Incident ID</th>
+                <th>Opened Time</th>
+                <th>Target Process</th>
+                <th>Execution Source / Origin</th>
+                <th>Risk Score</th>
+                <th>Primary Indicator</th>
+                <th>Status</th>
+                <th>Forensic Inspection</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if incidents %}
+                {% for inc in incidents %}
+                <tr>
+                    <td>
+                        <a href="javascript:void(0)" onclick="inspectIncidentSource('{{ inc.incident_id }}')" style="color: var(--accent-blue); text-decoration: none; font-weight: 600;" class="font-mono" title="Click to inspect ransomware source provenance">
+                            {{ inc.incident_id }}
+                        </a>
+                    </td>
+                    <td class="font-mono">{{ inc.iso_time[0:19] }}</td>
+                    <td>
+                        {% if inc.pid %}
+                        <span class="font-mono">PID {{ inc.pid }}</span> ({{ inc.process_name }})
+                        {% else %}
+                        <span style="color: var(--text-muted);">Unattributed</span>
+                        {% endif %}
+                    </td>
+                    <td style="font-size: 11px;">
+                        {% set src = inc.source_details %}
+                        {% if src and src.origin_category %}
+                            <span class="badge badge-warning" style="font-size: 10px;" title="{{ src.origin_category }}">
+                                {{ src.origin_category.split('(')[0].strip() }}
+                            </span>
+                        {% elif inc.exe_path %}
+                            <span class="font-mono" style="color: var(--text-muted); font-size: 11px;">{{ inc.exe_path.split('/')[-1] }}</span>
+                        {% else %}
+                            <span style="color: var(--text-muted);">Unknown</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge badge-{{ inc.severity|lower }}">
+                            {{ inc.risk_score }}/100 [{{ inc.severity }}]
+                        </span>
+                    </td>
+                    <td><span class="badge" style="background:#21262d; border:1px solid #30363d;">{{ inc.primary_indicator }}</span></td>
+                    <td>
+                        <select class="form-select" id="status-select-{{ inc.incident_id }}" style="font-size: 11px; padding: 2px 6px;">
+                            <option value="Open" {% if inc.status == 'Open' %}selected{% endif %}>Open</option>
+                            <option value="Investigating" {% if inc.status == 'Investigating' %}selected{% endif %}>Investigating</option>
+                            <option value="Contained" {% if inc.status == 'Contained' %}selected{% endif %}>Contained</option>
+                            <option value="Resolved" {% if inc.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                            <option value="Dismissed" {% if inc.status == 'Dismissed' %}selected{% endif %}>Dismissed (False Positive)</option>
+                        </select>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-outline" onclick="inspectIncidentSource('{{ inc.incident_id }}')" style="font-size: 11px;">
+                            Inspect Source
+                        </button>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" onclick="updateIncidentStatus('{{ inc.incident_id }}')">
+                            Update
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr>
+                    <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 40px;">
+                        No incidents detected. All monitored endpoints are operating within normal parameters.
+                    </td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Forensic Source Provenance Modal -->
+<div id="source-forensic-modal" class="modal-overlay">
+    <div class="modal-box" style="width: 840px; max-width: 95vw; max-height: 90vh; overflow-y: auto;">
+        <div class="modal-header">
+            <div>
+                <div style="font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;">
+                    <span id="modal-inc-id">INCIDENT FORENSICS</span>
+                    <span id="modal-inc-severity" class="badge badge-critical">CRITICAL</span>
+                    <span id="modal-inc-status" class="badge badge-normal">Contained</span>
+                </div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
+                    Ransomware Interception Provenance & Source Attribution Dossier
+                </div>
+            </div>
+            <button type="button" class="btn btn-sm modal-close">&times;</button>
+        </div>
+
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 14px; margin-top: 10px;">
+            <!-- Grid 1: Process Identity & Binary Cryptography -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px;">
+                    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;">
+                        Offending Process & Origin
+                    </div>
+                    <div style="font-size: 12px; margin-bottom: 6px;">
+                        <strong>Process:</strong> <span id="forensic-proc-name" class="font-mono" style="color: var(--accent-blue); font-weight: 600;"></span> (<span id="forensic-pid" class="font-mono"></span>)
+                    </div>
+                    <div style="font-size: 12px; margin-bottom: 6px;">
+                        <strong>Origin Classification:</strong><br>
+                        <span id="forensic-origin" class="badge badge-warning" style="font-size: 11px; margin-top: 2px;"></span>
+                    </div>
+                    <div style="font-size: 12px; margin-bottom: 6px;">
+                        <strong>Working Directory (CWD):</strong><br>
+                        <span id="forensic-cwd" class="font-mono" style="word-break: break-all; color: var(--text-primary); font-size: 11px;"></span>
+                    </div>
+                    <div style="font-size: 12px;">
+                        <strong>Terminal / TTY:</strong> <span id="forensic-terminal" class="font-mono" style="font-size: 11px;"></span>
+                    </div>
+                </div>
+
+                <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px;">
+                    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;">
+                        Binary Cryptography & Payload
+                    </div>
+                    <div style="font-size: 12px; margin-bottom: 6px;">
+                        <strong>Executable Path:</strong><br>
+                        <span id="forensic-exe" class="font-mono" style="word-break: break-all; color: var(--text-primary); font-size: 11px;"></span>
+                    </div>
+                    <div style="font-size: 12px; margin-bottom: 6px;">
+                        <strong>Binary SHA-256 Hash:</strong><br>
+                        <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
+                            <span id="forensic-sha256" class="font-mono" style="word-break: break-all; color: var(--accent-green); font-size: 10px; background: #161b22; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--border-color); flex: 1;"></span>
+                            <button class="btn btn-sm btn-outline" style="font-size: 10px; white-space: nowrap;" onclick="copyForensicHash()">Copy Hash</button>
+                        </div>
+                    </div>
+                    <div id="forensic-payload-script-box" style="display: none; font-size: 12px; margin-top: 8px; border-top: 1px solid var(--border-color); padding-top: 6px;">
+                        <strong>Target Script Payload:</strong><br>
+                        <span id="forensic-script-path" class="font-mono" style="word-break: break-all; font-size: 11px; color: var(--accent-blue);"></span>
+                        <div style="font-size: 10px; color: var(--text-muted); margin-top: 3px;">
+                            Script SHA-256: <span id="forensic-script-sha256" class="font-mono" style="color: var(--accent-green);"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Command Line Invocation -->
+            <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px;">
+                <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">
+                    Full Command-Line Invocation
+                </div>
+                <pre id="forensic-cmdline" class="font-mono" style="background: #161b22; border: 1px solid var(--border-color); padding: 8px 10px; border-radius: 4px; font-size: 11px; white-space: pre-wrap; word-break: break-all; margin: 0; color: #f0f6fc;"></pre>
+            </div>
+
+            <!-- Process Lineage & Ancestry Tree -->
+            <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px;">
+                <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;">
+                    Process Lineage & Parent Hierarchy (Ancestry Tree)
+                </div>
+                <div id="forensic-lineage-container" style="display: flex; flex-direction: column; gap: 6px;">
+                    <!-- Lineage items inserted dynamically -->
+                </div>
+            </div>
+
+            <!-- User Context & Interception Result -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px;">
+                    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;">
+                        User & Security Context
+                    </div>
+                    <div style="font-size: 12px; margin-bottom: 4px;">
+                        <strong>User:</strong> <span id="forensic-user" class="font-mono"></span> (UID: <span id="forensic-uid" class="font-mono"></span>)
+                    </div>
+                    <div style="font-size: 12px; margin-bottom: 4px;">
+                        <strong>Parent Process:</strong> <span id="forensic-parent" class="font-mono"></span>
+                    </div>
+                    <div style="font-size: 12px;">
+                        <strong>Process Started:</strong> <span id="forensic-started" class="font-mono"></span> (<span id="forensic-runtime"></span>s runtime)
+                    </div>
+                </div>
+
+                <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px;">
+                    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;">
+                        Interception & Containment
+                    </div>
+                    <div style="font-size: 12px; margin-bottom: 4px;">
+                        <strong>Containment Action:</strong> <span id="forensic-containment-action" class="font-mono" style="color: var(--accent-red); font-weight: 600;"></span>
+                    </div>
+                    <div style="font-size: 12px; margin-bottom: 4px;">
+                        <strong>Containment Result:</strong> <span id="forensic-containment-result" style="color: var(--text-primary);"></span>
+                    </div>
+                    <div style="font-size: 12px;">
+                        <strong>Target File Intercepted:</strong> <span id="forensic-target-file" class="font-mono" style="font-size: 11px; color: var(--accent-blue); word-break: break-all;"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px;">
+            <button class="btn btn-sm btn-outline" onclick="copyFullForensicJson()">Copy Forensic JSON</button>
+            <button class="btn btn-sm btn-primary modal-close">Close Inspector</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let currentIncidentForensicData = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Check if URL specifies an incident to auto-inspect: ?inspect=INC-...
+    const urlParams = new URLSearchParams(window.location.search);
+    const inspectId = urlParams.get('inspect');
+    if (inspectId) {
+        inspectIncidentSource(inspectId);
+    }
+});
+
+async function inspectIncidentSource(incidentId) {
+    try {
+        const resp = await fetch(`/api/incidents/${incidentId}`);
+        const res = await resp.json();
+        if (res.status !== 'success' || !res.data) {
+            showToast('Failed to load incident details: ' + (res.message || 'Not found'), 'error');
+            return;
+        }
+
+        const inc = res.data;
+        currentIncidentForensicData = inc;
+        const src = inc.source_details || {};
+
+        // 1. Header info
+        document.getElementById('modal-inc-id').innerText = inc.incident_id;
+        const sevEl = document.getElementById('modal-inc-severity');
+        sevEl.innerText = `${inc.risk_score}/100 [${inc.severity}]`;
+        sevEl.className = `badge badge-${inc.severity ? inc.severity.toLowerCase() : 'normal'}`;
+
+        const statEl = document.getElementById('modal-inc-status');
+        statEl.innerText = inc.status;
+        statEl.className = `badge badge-${inc.status === 'Contained' ? 'normal' : 'warning'}`;
+
+        // 2. Process & Origin
+        document.getElementById('forensic-proc-name').innerText = src.process_name || inc.process_name || 'unknown';
+        document.getElementById('forensic-pid').innerText = `PID ${src.pid || inc.pid || 'N/A'}`;
+        document.getElementById('forensic-origin').innerText = src.origin_category || 'Custom / Unclassified';
+        document.getElementById('forensic-cwd').innerText = src.cwd || 'N/A';
+        document.getElementById('forensic-terminal').innerText = src.terminal || 'Non-interactive / Daemon';
+
+        // 3. Binary & Payload
+        document.getElementById('forensic-exe').innerText = src.exe_path || inc.exe_path || 'N/A';
+        document.getElementById('forensic-sha256').innerText = src.binary_sha256 || 'Unavailable (Process exited or in-memory execution)';
+
+        const scriptBox = document.getElementById('forensic-payload-script-box');
+        if (src.payload_script_path) {
+            document.getElementById('forensic-script-path').innerText = src.payload_script_path;
+            document.getElementById('forensic-script-sha256').innerText = src.payload_script_sha256 || 'N/A';
+            scriptBox.style.display = 'block';
+        } else {
+            scriptBox.style.display = 'none';
+        }
+
+        // 4. Command Line
+        document.getElementById('forensic-cmdline').innerText = src.cmdline || 'N/A';
+
+        // 5. Lineage Tree
+        const lineageContainer = document.getElementById('forensic-lineage-container');
+        lineageContainer.innerHTML = '';
+        const lineage = src.process_lineage || [];
+        if (lineage && lineage.length > 0) {
+            // Reverse so top-level ancestor is first
+            const reversed = [...lineage].reverse();
+            reversed.forEach((node, idx) => {
+                const item = document.createElement('div');
+                item.style.display = 'flex';
+                item.style.alignItems = 'center';
+                item.style.gap = '8px';
+                item.style.fontSize = '11px';
+                item.style.padding = '4px 8px';
+                item.style.background = '#161b22';
+                item.style.borderRadius = '4px';
+                item.style.border = '1px solid var(--border-color)';
+
+                const isTarget = node.pid === (src.pid || inc.pid);
+                const tag = isTarget ? '<span class="badge badge-critical" style="font-size: 9px;">OFFENDER</span>' : '<span style="color: var(--text-muted); font-size: 10px;">PARENT</span>';
+                const arrow = idx > 0 ? '<span style="color: var(--accent-blue); margin-right: 4px;">↳</span>' : '';
+
+                item.innerHTML = `
+                    <div style="min-width: 60px;">${arrow}${tag}</div>
+                    <div class="font-mono" style="font-weight: 600; color: ${isTarget ? 'var(--accent-red)' : 'var(--text-heading)'};">PID ${node.pid} (${escapeHtml(node.name)})</div>
+                    <div class="font-mono" style="color: var(--text-muted); font-size: 10px; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 400px;" title="${escapeHtml(node.cmdline || node.exe || '')}">
+                        ${escapeHtml(node.cmdline || node.exe || '')}
+                    </div>
+                `;
+                lineageContainer.appendChild(item);
+            });
+        } else {
+            lineageContainer.innerHTML = `<span style="font-size: 11px; color: var(--text-muted);">PPID: ${src.ppid || 'N/A'} (${escapeHtml(src.parent_name || 'N/A')})</span>`;
+        }
+
+        // 6. User context & containment
+        document.getElementById('forensic-user').innerText = src.username || 'unknown';
+        document.getElementById('forensic-uid').innerText = src.uid !== null ? src.uid : 'N/A';
+        document.getElementById('forensic-parent').innerText = `PPID ${src.ppid || 'N/A'} (${src.parent_name || 'unknown'})`;
+        document.getElementById('forensic-started').innerText = src.started_at ? src.started_at.replace('T', ' ').slice(0, 19) : 'N/A';
+        document.getElementById('forensic-runtime').innerText = src.runtime_seconds !== undefined ? src.runtime_seconds : '—';
+
+        document.getElementById('forensic-containment-action').innerText = inc.containment_action || 'NONE';
+        document.getElementById('forensic-containment-result').innerText = inc.containment_result || 'Under observation';
+        document.getElementById('forensic-target-file').innerText = src.intercepted_target_file || 'N/A';
+
+        // 7. Show modal
+        document.getElementById('source-forensic-modal').classList.add('active');
+
+    } catch (e) {
+        showToast('Error inspecting incident: ' + e.message, 'error');
+    }
+}
+
+function copyForensicHash() {
+    const hash = document.getElementById('forensic-sha256').innerText;
+    if (hash && hash !== 'Unavailable') {
+        navigator.clipboard.writeText(hash).then(() => {
+            showToast('Binary SHA-256 copied to clipboard.', 'success');
+        });
+    }
+}
+
+function copyFullForensicJson() {
+    if (!currentIncidentForensicData) return;
+    const jsonStr = JSON.stringify(currentIncidentForensicData, null, 2);
+    navigator.clipboard.writeText(jsonStr).then(() => {
+        showToast('Full forensic source JSON copied to clipboard.', 'success');
+    });
+}
+
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+}
+</script>
+{% endblock %}

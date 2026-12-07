@@ -1,0 +1,18 @@
+[Unit]
+Description=REWS — Ransomware Early-Warning System Web Dashboard
+After=network.target rews-monitor.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/rews
+ExecStart=/usr/bin/python3 run.py web --host 127.0.0.1 --port 8080
+Restart=on-failure
+RestartSec=5s
+
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

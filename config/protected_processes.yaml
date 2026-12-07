@@ -1,0 +1,31 @@
+# Critical system processes that REWS must NEVER suspend or kill
+# Protection rules to guarantee system stability and administrator reachability
+
+protected_pids:
+  - 1
+
+protected_process_names:
+  - systemd
+  - init
+  - kthreadd
+  - sshd
+  - rsyslogd
+  - systemd-journald
+  - systemd-udevd
+  - systemd-resolved
+  - systemd-logind
+  - cron
+  - crond
+  - dbus-daemon
+  - bash
+  - sh
+  - zsh
+  - rews-monitor
+  - rews-daemon
+  - python3
+
+protected_paths:
+  - "/usr/lib/systemd/*"
+  - "/usr/sbin/sshd"
+  - "/bin/systemd"
+  - "/sbin/init"

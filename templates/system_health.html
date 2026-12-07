@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}REWS — System Health{% endblock %}
+{% block page_title %}Service Health & Subsystem Diagnostics{% endblock %}
+
+{% block content %}
+<div class="metrics-grid">
+    <div class="card">
+        <div class="card-title">Daemon Service</div>
+        <div class="card-value" style="font-size: 18px; color: {% if daemon.running %}#3fb950{% else %}#f85149{% endif %};">
+            {% if daemon.running %}Operational (PID {{ daemon.pid }}){% else %}Stopped{% endif %}
+        </div>
+        <div class="card-subtext">Memory: {{ daemon.memory_mb }} MB | CPU: {{ daemon.cpu_percent }}%</div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">Event Collector</div>
+        <div class="card-value" style="font-size: 18px; color: #58a6ff;">
+            {{ components.get('collector', {}).get('status', 'READY')|upper }}
+        </div>
+        <div class="card-subtext">{{ components.get('collector', {}).get('message', 'Event Collector Ready') }}</div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">SQLite Database</div>
+        <div class="card-value" style="font-size: 18px; color: #3fb950;">
+            {{ components.get('database', {}).get('status', 'HEALTHY')|upper }}
+        </div>
+        <div class="card-subtext">{{ components.get('database', {}).get('message', 'Connected via WAL mode') }}</div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">Host Telemetry</div>
+        <div class="card-value" style="font-size: 18px;">
+            {% if perf %}{{ perf[0].cpu_percent }}% CPU{% else %}—{% endif %}
+        </div>
+        <div class="card-subtext">{% if perf %}Events/s: {{ perf[0].events_per_sec }} | Ent. Latency: {{ perf[0].avg_entropy_latency_ms }}ms{% else %}Measuring...{% endif %}</div>
+    </div>
+</div>
+
+<div class="table-container">
+    <div class="table-header">
+        <h3>Subsystem Readiness Status</h3>
+        <button class="btn btn-sm" onclick="window.location.reload()">Refresh Telemetry</button>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Component</th>
+                <th>Status</th>
+                <th>Last Error Count</th>
+                <th>Diagnostic Message</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if components %}
+                {% for comp_name, comp_info in components.items() %}
+                <tr>
+                    <td class="font-mono" style="font-weight: 600;">{{ comp_name }}</td>
+                    <td>
+                        <span class="badge {% if comp_info.status == 'healthy' %}badge-normal{% elif comp_info.status == 'degraded' %}badge-warning{% else %}badge-critical{% endif %}">
+                            {{ comp_info.status|upper }}
+                        </span>
+                    </td>
+                    <td class="font-mono">{{ comp_info.error_count }}</td>
+                    <td style="font-size: 12px;">{{ comp_info.message }}</td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr>
+                    <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                        Health telemetry is initializing.
+                    </td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

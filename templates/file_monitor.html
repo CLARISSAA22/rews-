@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}REWS — File Monitoring{% endblock %}
+{% block page_title %}Filesystem Monitoring & Canary Decoys{% endblock %}
+
+{% block content %}
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;">
+    <!-- Monitored Paths -->
+    <div class="table-container">
+        <div class="table-header">
+            <h3>Monitored Target Directories</h3>
+            <span class="status-pill online" style="font-size: 10px;">Recursive Kernel Interception</span>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Directory Path</th>
+                    <th>Canary Status</th>
+                    <th>Events Supported</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if monitored_paths %}
+                    {% for p in monitored_paths %}
+                    <tr>
+                        <td class="font-mono" style="font-weight: 500;">{{ p }}</td>
+                        <td>
+                            <span class="badge badge-normal">Active (.rews_canary_*)</span>
+                        </td>
+                        <td style="font-size: 11px; color: var(--text-muted);">
+                            create, modify, close_write, delete, rename
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="3" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                            No directories configured for monitoring.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Canary Decoys Specification -->
+    <div class="card">
+        <div class="card-title">Canary Trap Decoys</div>
+        <div style="font-size: 12px; margin-bottom: 12px; line-height: 1.6;">
+            REWS deploys decoy documents inside each monitored path. Any process modifying or deleting these triggers Indicator I6 (Weight 40) and immediate risk escalation.
+        </div>
+        <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 4px; padding: 10px; font-family: var(--font-mono); font-size: 11px;">
+            <div>.rews_canary_financial_2026.xlsx</div>
+            <div>.rews_canary_credentials_vault.kdbx</div>
+            <div>.rews_canary_confidential_contract.docx</div>
+            <div>.rews_canary_system_backup.tar.gz</div>
+        </div>
+        <div class="card-subtext" style="margin-top: 10px;">
+            All canary files contain synthetic decoy headers only.
+        </div>
+    </div>
+</div>
+
+<!-- Exclusions -->
+<div class="table-container" style="margin-top: 20px;">
+    <div class="table-header">
+        <h3>Configured Path Exclusions</h3>
+        <span style="font-size: 11px; color: var(--text-muted);">Events in matching patterns are ignored</span>
+    </div>
+    <div style="padding: 16px; display: flex; flex-wrap: wrap; gap: 8px;">
+        {% for pat in exclusions %}
+        <span style="background: var(--bg-tertiary); border: 1px solid var(--border-color); padding: 4px 10px; border-radius: 4px; font-family: var(--font-mono); font-size: 11px;">
+            {{ pat }}
+        </span>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

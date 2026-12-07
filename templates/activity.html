@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}REWS — Live Activity{% endblock %}
+{% block page_title %}Live Filesystem Activity{% endblock %}
+
+{% block content %}
+<div class="table-container">
+    <div class="table-header">
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <h3>Filesystem Event Stream</h3>
+            <span class="status-pill online" style="font-size: 10px;">
+                <span class="status-dot" id="sse-status-dot"></span> <span id="sse-status-text">Connecting...</span>
+            </span>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <select class="form-select" id="event-type-filter" onchange="filterEvents()">
+                <option value="">All Event Types</option>
+                <option value="modify">modify</option>
+                <option value="close_write">close_write</option>
+                <option value="create">create</option>
+                <option value="delete">delete</option>
+                <option value="moved_to">moved_to / rename</option>
+            </select>
+            <input type="text" class="form-input" id="path-search" placeholder="Filter by path..." onkeyup="filterEvents()">
+        </div>
+    </div>
+
+    <table class="data-table" id="events-table">
+        <thead>
+            <tr>
+                <th style="width: 100px;">Time</th>
+                <th>Monitored File Path</th>
+                <th style="width: 120px;">Event Type</th>
+                <th style="width: 180px;">Actor Process</th>
+                <th style="width: 90px;">Entropy (H)</th>
+                <th style="width: 90px;">Delta (Δ)</th>
+                <th style="width: 90px;">Status</th>
+            </tr>
+        </thead>
+        <tbody id="live-events-tbody">
+            {% if events %}
+                {% for ev in events %}
+                <tr>
+                    <td class="font-mono">{{ ev.iso_time[11:19] }}</td>
+                    <td class="font-mono" title="{{ ev.file_path }}">
+                        {{ ev.file_path }}
+                        {% if ev.is_canary %}
+                        <span class="badge badge-critical" style="font-size: 10px;">CANARY</span>
+                        {% endif %}
+                    </td>
+                    <td><span class="badge" style="background:#21262d; border:1px solid #30363d;">{{ ev.event_type }}</span></td>
+                    <td class="font-mono">
+                        {% if ev.pid %}
+                        PID {{ ev.pid }} ({{ ev.process_name or 'unk' }})
+                        {% else %}
+                        <span style="color: var(--text-muted);">Unattributed</span>
+                        {% endif %}
+                    </td>
+                    <td class="font-mono">{% if ev.entropy is not none %}{{ "%.2f"|format(ev.entropy) }}{% else %}—{% endif %}</td>
+                    <td class="font-mono" style="{% if ev.entropy_delta and ev.entropy_delta >= 2.0 %}color: #f85149; font-weight: 600;{% endif %}">
+                        {% if ev.entropy_delta is not none %}
+                            {% if ev.entropy_delta > 0 %}+{{ "%.2f"|format(ev.entropy_delta) }}{% else %}{{ "%.2f"|format(ev.entropy_delta) }}{% endif %}
+                        {% else %}—{% endif %}
+                    </td>
+                    <td><span class="badge badge-normal">{{ ev.status }}</span></td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr id="no-events-row">
+                    <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                        No filesystem events recorded yet. File writes in monitored paths will stream here live.
+                    </td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/live_feed.js"></script>
+<script>
+function filterEvents() {
+    const typeFilter = document.getElementById('event-type-filter').value.toLowerCase();
+    const pathFilter = document.getElementById('path-search').value.toLowerCase();
+    const rows = document.querySelectorAll('#live-events-tbody tr');
+
+    rows.forEach(row => {
+        if (row.id === 'no-events-row') return;
+        const eventType = row.children[2].innerText.toLowerCase();
+        const filePath = row.children[1].innerText.toLowerCase();
+
+        const matchType = !typeFilter || eventType.includes(typeFilter);
+        const matchPath = !pathFilter || filePath.includes(pathFilter);
+
+        row.style.display = (matchType && matchPath) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

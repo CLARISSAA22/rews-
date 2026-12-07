@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}REWS — Process Monitor{% endblock %}
+{% block page_title %}Monitored Processes & Risk Scoring{% endblock %}
+
+{% block content %}
+<div class="table-container">
+    <div class="table-header">
+        <h3>Attributed Process Activity</h3>
+        <span style="font-size: 11px; color: var(--text-muted);">
+            Formula: RS = min(100, Σ w_i). Scores decay by 10 pts per 30s of normal behaviour.
+        </span>
+    </div>
+
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>PID</th>
+                <th>Process Name</th>
+                <th>Executable Path</th>
+                <th>User</th>
+                <th>Risk Score</th>
+                <th>Active Indicators</th>
+                <th>State</th>
+                <th>Operations</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if processes %}
+                {% for p in processes %}
+                <tr>
+                    <td class="font-mono" style="font-weight: 600;">{{ p.pid }}</td>
+                    <td class="font-mono">{{ p.process_name }}</td>
+                    <td class="font-mono" style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{ p.exe_path }}">
+                        {{ p.exe_path or '—' }}
+                    </td>
+                    <td style="font-size: 11px;">{{ p.username or p.uid or '—' }}</td>
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="badge badge-{{ p.severity|lower }}">{{ p.risk_score }}/100</span>
+                            <div style="width: 60px; height: 6px; background: #21262d; border-radius: 3px; overflow: hidden;">
+                                <div style="width: {{ p.risk_score }}%; height: 100%; background: {% if p.risk_score >= 70 %}#f85149{% elif p.risk_score >= 40 %}#d29922{% else %}#3fb950{% endif %};"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        {% if p.indicators %}
+                            {% for ind in p.indicators %}
+                            <span class="badge" style="background:#21262d; border:1px solid #30363d;">{{ ind }}</span>
+                            {% endfor %}
+                        {% else %}
+                            <span style="color: var(--text-muted); font-size: 11px;">None</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge {% if p.state == 'stopped' %}badge-critical{% elif p.state == 'running' %}badge-normal{% else %}badge-warning{% endif %}">
+                            {{ p.state }}
+                        </span>
+                    </td>
+                    <td>
+                        <div style="display: flex; gap: 6px;">
+                            {% if p.pid == 1 or 'systemd' in p.process_name or 'sshd' in p.process_name %}
+                            <span style="color: var(--text-muted); font-size: 11px;">Protected Service</span>
+                            {% else %}
+                                {% if p.state == 'stopped' or p.is_suspended %}
+                                <button class="btn btn-sm btn-primary" onclick="resumeProcess({{ p.pid }})">
+                                    Resume (SIGCONT)
+                                </button>
+                                {% endif %}
+                                <button class="btn btn-sm btn-danger" onclick="terminateProcess({{ p.pid }})">
+                                    Kill (SIGKILL)
+                                </button>
+                                <button class="btn btn-sm" onclick="whitelistProcess({{ p.pid }})">
+                                    Whitelist
+                                </button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr>
+                    <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 40px;">
+                        No processes currently performing file modifications in monitored directories.
+                    </td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}REWS — Configuration{% endblock %}
+{% block page_title %}Detection Policy & Engine Configuration{% endblock %}
+
+{% block content %}
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+    <!-- General & Thresholds -->
+    <div class="card">
+        <div class="card-title">Operational Protection Mode</div>
+        <div style="margin-bottom: 16px;">
+            <label style="display: block; font-size: 12px; margin-bottom: 6px; font-weight: 500;">Active Mode</label>
+            <select class="form-select" id="mode-select" style="width: 100%;">
+                <option value="observe" {% if config.mode == 'observe' %}selected{% endif %}>
+                    Observation Mode (Detection, scoring & alerting only; no process suspension)
+                </option>
+                <option value="enforce" {% if config.mode == 'enforce' %}selected{% endif %}>
+                    Enforcement Mode (Automatic SIGSTOP on CRITICAL threshold)
+                </option>
+            </select>
+        </div>
+
+        <div class="card-title" style="margin-top: 24px;">Entropy Parameters</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
+            <div>
+                <label style="display: block; font-size: 11px; margin-bottom: 4px;">High Entropy Threshold</label>
+                <input type="number" step="0.1" class="form-input" id="entropy-threshold" value="{{ config.entropy.threshold }}" style="width: 100%;">
+            </div>
+            <div>
+                <label style="display: block; font-size: 11px; margin-bottom: 4px;">Minimum Delta (Δ)</label>
+                <input type="number" step="0.1" class="form-input" id="entropy-delta" value="{{ config.entropy.delta }}" style="width: 100%;">
+            </div>
+        </div>
+
+        <div class="card-title" style="margin-top: 24px;">Risk Score Thresholds</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+            <div>
+                <label style="display: block; font-size: 11px; margin-bottom: 4px;">Warning Threshold</label>
+                <input type="number" class="form-input" id="threshold-warning" value="{{ config.thresholds.warning }}" style="width: 100%;">
+            </div>
+            <div>
+                <label style="display: block; font-size: 11px; margin-bottom: 4px;">Critical Threshold</label>
+                <input type="number" class="form-input" id="threshold-critical" value="{{ config.thresholds.critical }}" style="width: 100%;">
+            </div>
+        </div>
+
+        <button class="btn btn-primary" onclick="saveConfiguration()">Save Changes</button>
+    </div>
+
+    <!-- Whitelist Management -->
+    <div class="table-container">
+        <div class="table-header">
+            <h3>Trusted Process Whitelist</h3>
+            <span style="font-size: 11px; color: var(--text-muted);">Bypassed from bulk write scoring</span>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Executable Path</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if whitelist %}
+                    {% for w in whitelist %}
+                    <tr>
+                        <td class="font-mono">{{ w.path }}</td>
+                        <td style="font-size: 11px; color: var(--text-muted);">{{ w.description or '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="2" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                            No whitelist entries defined.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function saveConfiguration() {
+    const mode = document.getElementById('mode-select').value;
+    const warn = parseInt(document.getElementById('threshold-warning').value);
+    const crit = parseInt(document.getElementById('threshold-critical').value);
+
+    try {
+        const resp = await fetch('/api/configuration', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                mode: mode,
+                thresholds: { warning: warn, critical: crit }
+            })
+        });
+        const data = await resp.json();
+        if (data.status === 'success') {
+            showToast('Configuration updated and audited.', 'success');
+            setTimeout(() => window.location.reload(), 800);
+        } else {
+            showToast(data.message, 'error');
+        }
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+</script>
+{% endblock %}

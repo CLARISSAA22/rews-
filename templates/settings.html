@@ -1,0 +1,375 @@
+{% extends "base.html" %}
+
+{% block title %}REWS — Notification & Security Settings{% endblock %}
+{% block page_title %}Notification Channels & Integration Settings{% endblock %}
+
+{% block content %}
+<div style="max-width: 900px;">
+    <!-- Overview Card -->
+    <div class="card" style="margin-bottom: 24px;">
+        <div class="card-title">Event-Driven Threat Alert Pipeline</div>
+        <div style="font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-bottom: 12px;">
+            REWS processes monitored filesystem activity continuously in the background daemon. When an indicator triggers a threat rule, alerts are immediately committed to persistent storage and dispatched concurrently across enabled channels.
+        </div>
+        <div style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; margin-top: 10px;">
+            <div style="background: var(--bg-primary); padding: 8px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                <span style="color: var(--text-muted);">Pipeline Mode:</span> <strong>Non-blocking Asynchronous Worker</strong>
+            </div>
+            <div style="background: var(--bg-primary); padding: 8px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                <span style="color: var(--text-muted);">Durability:</span> <strong>Persistent SQLite Job Queue</strong>
+            </div>
+            <div style="background: var(--bg-primary); padding: 8px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                <span style="color: var(--text-muted);">Channel Isolation:</span> <strong>Independent Failure Boundaries</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Channels Grid -->
+    <div class="channel-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px;">
+        
+        <!-- 1. Real-Time Dashboard (SSE) -->
+        <div class="channel-box" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 18px;">
+            <div class="channel-header">
+                <div class="channel-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                    <strong>Interactive Dashboard (SSE)</strong>
+                </div>
+                <span class="badge badge-normal" id="sse-badge">Connected</span>
+            </div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
+                Instant push alerts via Server-Sent Events with visual alert banners, unread counts, and audible warning chimes.
+            </p>
+            <div style="margin-bottom: 14px;">
+                <label style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">DEDUPLICATION SUPPRESSION WINDOW (SECONDS)</label>
+                <input type="number" id="dedup-window-input" class="form-input" style="width: 100%;" value="30" min="5" max="300">
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: auto;">
+                <button type="button" class="btn btn-sm btn-outline" id="test-dashboard-btn" onclick="triggerChannelTest('dashboard_sse')">
+                    Test Dashboard SSE
+                </button>
+                <span id="test-dashboard_sse-status" style="font-size: 11px;"></span>
+            </div>
+        </div>
+
+        <!-- 2. Linux Desktop Notifications -->
+        <div class="channel-box" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 18px;">
+            <div class="channel-header">
+                <div class="channel-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    <strong>Linux Desktop (notify-send)</strong>
+                </div>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
+                    <input type="checkbox" id="desktop-enabled" checked> Enable
+                </label>
+            </div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
+                Native OS toast notifications on Linux desktop environments via libnotify / freedesktop notification daemon.
+            </p>
+            <div style="margin-bottom: 14px;">
+                <label style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">MINIMUM SEVERITY</label>
+                <select id="desktop-min-severity" class="form-select" style="width: 100%;">
+                    <option value="WARNING">WARNING</option>
+                    <option value="HIGH">HIGH</option>
+                    <option value="CRITICAL">CRITICAL</option>
+                </select>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: auto;">
+                <button type="button" class="btn btn-sm btn-outline" id="test-desktop-btn" onclick="triggerChannelTest('desktop')">
+                    Test Desktop Alert
+                </button>
+                <span id="test-desktop-status" style="font-size: 11px;"></span>
+            </div>
+        </div>
+
+        <!-- 3. Telegram Bot Dispatches -->
+        <div class="channel-box" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 18px;">
+            <div class="channel-header">
+                <div class="channel-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                    <strong>Telegram Security Bot</strong>
+                </div>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
+                    <input type="checkbox" id="telegram-enabled"> Enable
+                </label>
+            </div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
+                Direct mobile push alerts to SecOps channel with process details, risk scores, and containment actions.
+            </p>
+            <div style="display: grid; gap: 10px; margin-bottom: 14px;">
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">BOT API TOKEN</label>
+                    <input type="password" id="telegram-token" class="form-input" style="width: 100%;" placeholder="e.g. 123456789:ABCdef-ghIJKlm">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">CHAT / CHANNEL ID</label>
+                    <input type="text" id="telegram-chat-id" class="form-input" style="width: 100%;" placeholder="e.g. -100123456789">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">MINIMUM SEVERITY</label>
+                    <select id="telegram-min-severity" class="form-select" style="width: 100%;">
+                        <option value="WARNING">WARNING</option>
+                        <option value="HIGH" selected>HIGH</option>
+                        <option value="CRITICAL">CRITICAL</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: auto;">
+                <button type="button" class="btn btn-sm btn-outline" id="test-telegram-btn" onclick="triggerChannelTest('telegram')">
+                    Test Telegram Alert
+                </button>
+                <span id="test-telegram-status" style="font-size: 11px;"></span>
+            </div>
+        </div>
+
+        <!-- 4. Email / SMTP Relay -->
+        <div class="channel-box" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 18px;">
+            <div class="channel-header">
+                <div class="channel-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                    <strong>Email (SMTP Relay)</strong>
+                </div>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
+                    <input type="checkbox" id="email-enabled"> Enable
+                </label>
+            </div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
+                Structured incident reports emailed to SecOps distribution list with full digital evidence trail.
+            </p>
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-bottom: 10px;">
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">SMTP SERVER</label>
+                    <input type="text" id="smtp-host" class="form-input" style="width: 100%;" placeholder="smtp.domain.com">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">PORT</label>
+                    <input type="number" id="smtp-port" class="form-input" style="width: 100%;" value="587">
+                </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">USERNAME</label>
+                    <input type="text" id="smtp-user" class="form-input" style="width: 100%;" placeholder="alerts@domain.com">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">PASSWORD</label>
+                    <input type="password" id="smtp-password" class="form-input" style="width: 100%;" placeholder="••••••••">
+                </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-bottom: 14px;">
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">RECIPIENT EMAIL</label>
+                    <input type="email" id="smtp-to" class="form-input" style="width: 100%;" placeholder="soc-alerts@domain.com">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">MINIMUM SEVERITY</label>
+                    <select id="smtp-min-severity" class="form-select" style="width: 100%;">
+                        <option value="WARNING">WARNING</option>
+                        <option value="HIGH">HIGH</option>
+                        <option value="CRITICAL" selected>CRITICAL</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: auto;">
+                <button type="button" class="btn btn-sm btn-outline" id="test-email-btn" onclick="triggerChannelTest('email')">
+                    Test SMTP Relay
+                </button>
+                <span id="test-email-status" style="font-size: 11px;"></span>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Save Settings Button -->
+    <div style="display: flex; justify-content: flex-end; gap: 12px; margin-bottom: 30px;">
+        <button type="button" class="btn btn-primary" onclick="saveNotificationSettings()">
+            Save Notification Configuration
+        </button>
+    </div>
+
+    <!-- Notification Jobs History Table -->
+    <div class="card">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+            <div class="card-title" style="margin: 0;">Recent Notification Deliveries</div>
+            <button class="btn btn-sm btn-outline" onclick="loadNotificationHistory()">Refresh Log</button>
+        </div>
+        <div style="overflow-x: auto;">
+            <table class="data-table" style="width: 100%;">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Alert ID</th>
+                        <th>Channel</th>
+                        <th>Severity</th>
+                        <th>Classification</th>
+                        <th>Status</th>
+                        <th>Attempts</th>
+                        <th>Details / Error</th>
+                    </tr>
+                </thead>
+                <tbody id="notif-history-tbody">
+                    <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 18px;">Loading delivery history...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    loadNotificationConfig();
+    loadNotificationHistory();
+});
+
+async function loadNotificationConfig() {
+    try {
+        const resp = await fetch('/api/notifications/config');
+        const res = await resp.json();
+        if (res.status === 'success' && res.data) {
+            const cfg = res.data;
+            if (cfg.dedup_window_seconds) {
+                document.getElementById('dedup-window-input').value = cfg.dedup_window_seconds;
+            }
+            if (cfg.desktop) {
+                document.getElementById('desktop-enabled').checked = !!cfg.desktop.enabled;
+                if (cfg.desktop.min_severity) document.getElementById('desktop-min-severity').value = cfg.desktop.min_severity;
+            }
+            if (cfg.telegram) {
+                document.getElementById('telegram-enabled').checked = !!cfg.telegram.enabled;
+                if (cfg.telegram.bot_token) document.getElementById('telegram-token').value = cfg.telegram.bot_token;
+                if (cfg.telegram.chat_id) document.getElementById('telegram-chat-id').value = cfg.telegram.chat_id;
+                if (cfg.telegram.min_severity) document.getElementById('telegram-min-severity').value = cfg.telegram.min_severity;
+            }
+            if (cfg.email) {
+                document.getElementById('email-enabled').checked = !!cfg.email.enabled;
+                if (cfg.email.smtp_host) document.getElementById('smtp-host').value = cfg.email.smtp_host;
+                if (cfg.email.smtp_port) document.getElementById('smtp-port').value = cfg.email.smtp_port;
+                if (cfg.email.smtp_user) document.getElementById('smtp-user').value = cfg.email.smtp_user;
+                if (cfg.email.smtp_password) document.getElementById('smtp-password').value = cfg.email.smtp_password;
+                if (cfg.email.smtp_to) document.getElementById('smtp-to').value = cfg.email.smtp_to;
+                if (cfg.email.min_severity) document.getElementById('smtp-min-severity').value = cfg.email.min_severity;
+            }
+        }
+    } catch (e) {
+        console.error('Failed to load notification config:', e);
+    }
+}
+
+async function saveNotificationSettings() {
+    const payload = {
+        dedup_window_seconds: parseFloat(document.getElementById('dedup-window-input').value) || 30.0,
+        desktop: {
+            enabled: document.getElementById('desktop-enabled').checked,
+            min_severity: document.getElementById('desktop-min-severity').value
+        },
+        telegram: {
+            enabled: document.getElementById('telegram-enabled').checked,
+            bot_token: document.getElementById('telegram-token').value,
+            chat_id: document.getElementById('telegram-chat-id').value,
+            min_severity: document.getElementById('telegram-min-severity').value
+        },
+        email: {
+            enabled: document.getElementById('email-enabled').checked,
+            smtp_host: document.getElementById('smtp-host').value,
+            smtp_port: parseInt(document.getElementById('smtp-port').value, 10) || 587,
+            smtp_user: document.getElementById('smtp-user').value,
+            smtp_password: document.getElementById('smtp-password').value,
+            smtp_to: document.getElementById('smtp-to').value,
+            min_severity: document.getElementById('smtp-min-severity').value
+        }
+    };
+
+    try {
+        const resp = await fetch('/api/notifications/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const res = await resp.json();
+        if (res.status === 'success') {
+            showToast('Notification settings saved successfully.', 'success');
+        } else {
+            showToast(res.message || 'Error saving settings.', 'error');
+        }
+    } catch (e) {
+        showToast('Request failed: ' + e.message, 'error');
+    }
+}
+
+async function triggerChannelTest(channel) {
+    const statusEl = document.getElementById(`test-${channel}-status`);
+    if (statusEl) {
+        statusEl.innerHTML = '<span style="color: var(--accent-blue);">Testing...</span>';
+    }
+
+    try {
+        const resp = await fetch(`/api/notifications/test/${channel}`, { method: 'POST' });
+        const res = await resp.json();
+        if (statusEl) {
+            if (res.status === 'success') {
+                statusEl.innerHTML = `<span style="color: var(--accent-green);">[OK] ${escapeHtml(res.message)}</span>`;
+                showToast(`[${channel.toUpperCase()}] ${res.message}`, 'success');
+            } else {
+                statusEl.innerHTML = `<span style="color: var(--accent-red);">[FAIL] ${escapeHtml(res.message)}</span>`;
+                showToast(`[${channel.toUpperCase()}] ${res.message}`, 'error');
+            }
+        }
+        loadNotificationHistory();
+    } catch (e) {
+        if (statusEl) {
+            statusEl.innerHTML = `<span style="color: var(--accent-red);">[FAIL] ${escapeHtml(e.message)}</span>`;
+        }
+    }
+}
+
+async function loadNotificationHistory() {
+    const tbody = document.getElementById('notif-history-tbody');
+    if (!tbody) return;
+
+    try {
+        const resp = await fetch('/api/notifications/history?limit=25');
+        const res = await resp.json();
+        if (res.status === 'success') {
+            tbody.innerHTML = '';
+            if (!res.data || res.data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 18px;">No notification dispatches recorded yet.</td></tr>';
+                return;
+            }
+            res.data.forEach(job => {
+                const tr = document.createElement('tr');
+                const timeStr = job.created_at ? new Date(job.created_at * 1000).toLocaleTimeString() : '—';
+                const statusBadge = job.status === 'delivered' 
+                    ? '<span class="badge badge-normal" style="background:#238636;color:#fff;">Delivered</span>'
+                    : (job.status === 'pending'
+                        ? '<span class="badge badge-warning">Pending</span>'
+                        : '<span class="badge badge-critical">Failed</span>');
+                
+                tr.innerHTML = `
+                    <td class="font-mono">${timeStr}</td>
+                    <td class="font-mono">${escapeHtml(job.alert_id)}</td>
+                    <td><span class="badge" style="background:#21262d; border:1px solid #30363d;">${escapeHtml(job.channel)}</span></td>
+                    <td><span class="badge badge-${job.severity ? job.severity.toLowerCase() : 'normal'}">${escapeHtml(job.severity || 'INFO')}</span></td>
+                    <td>${escapeHtml(job.threat_label || '—')}</td>
+                    <td>${statusBadge}</td>
+                    <td class="font-mono">${job.attempts}/${job.max_attempts}</td>
+                    <td style="font-size: 11px; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(job.error_message || job.delivery_ref || '')}">
+                        ${escapeHtml(job.delivery_ref || job.error_message || '—')}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    } catch (e) {
+        console.error('Failed to load notification history:', e);
+    }
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+}
+</script>
+{% endblock %}
